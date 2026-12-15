@@ -1,0 +1,21 @@
+{
+  "cursor": "abc123",
+  "markets": [
+    {
+      "ticker": "KXFED-26DEC-T4.25", "event_ticker": "KXFED-26DEC", "market_type": "binary",
+      "title": "Fed upper bound above 4.25%?", "status": "active", "close_time": "2026-12-16T18:55:00Z",
+      "yes_bid_dollars": "0.4200", "yes_ask_dollars": "0.4500",
+      "no_bid_dollars": "0.5500", "no_ask_dollars": "0.5800",
+      "last_price_dollars": "0.4400", "yes_bid_size_fp": "120.00", "yes_ask_size_fp": "35.50",
+      "volume_fp": "1200.00", "volume_24h_fp": "310.00", "open_interest_fp": "450.00",
+      "rules_primary": "Resolves YES if ...", "rules_secondary": ""
+    },
+    {
+      "ticker": "KXRAIN-NYC-26DEC13", "event_ticker": "KXRAIN-NYC", "market_type": "binary",
+      "status": "active",
+      "yes_bid_dollars": "0.0000", "yes_ask_dollars": "1.0000",
+      "no_bid_dollars": "0.0000", "no_ask_dollars": "1.0000",
+      "volume_fp": "0.00", "volume_24h_fp": "0.00", "open_interest_fp": "0.00"
+    }
+  ]
+}

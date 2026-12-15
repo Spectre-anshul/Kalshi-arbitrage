@@ -1,0 +1,7 @@
+build/
+data/*.jsonl
+py/.venv/
+__pycache__/
+.pytest_cache/
+*.pem
+.env
