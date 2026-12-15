@@ -13,3 +13,5 @@ pgvector>=0.3
 openai>=1.40
 # Lesson 7
 pydantic>=2.6
+# Lesson 8
+cryptography>=42
