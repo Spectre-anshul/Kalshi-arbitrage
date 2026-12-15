@@ -1,0 +1,10 @@
+<table><tr><th>Type</th><th>Market / basket</th><th class="r">Model</th><th class="r">Market</th><th class="r">Edge</th><th>Trust</th><th>As of</th></tr>
+{% for o in opps %}<tr>
+<td><span class="tag {{ o.type }}">{{ o.type }}</span></td><td>{{ o.name }}</td>
+<td class="r">{{ o.model_prob|pct }}</td><td class="r">{{ o.market_mid|pct }}</td>
+<td class="r pos">{{ '%.4f'|format(o.edge) if o.edge is not none }}</td>
+<td>{% if o.trustworthy %}yes{% else %}<span class="tag bad">{{ 'needs review' if o.type == 'arbitrage' else 'model has no skill' }}</span>{% endif %}</td>
+<td class="muted">{{ o.ts.strftime('%Y-%m-%d %H:%M') if o.ts }}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">Nothing yet. Run kx_replay + load_arb, or kxp.ml.predict.</td></tr>{% endfor %}
+</table>
+<p class="muted">Arbitrage = guaranteed payout if every leg fills (dollars per basket size). Statistical = expected edge per contract, right only on average.</p>

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><table><tr><th>When</th><th>Question</th><th>Status</th><th>Analysis</th><th>Recommendation</th><th>Validation</th><th class="r">Tokens</th></tr>
+{% for r in runs %}<tr><td class="muted">{{ r.started_at.strftime('%m-%d %H:%M') }}</td>
+<td><a href="{{ url_for('report', run_id=r.run_id) }}">{{ r.question[:90] }}</a></td><td>{{ r.status }}</td>
+<td>{{ r.analysis or '' }}</td><td>{{ r.rec or '' }}</td>
+<td>{% if r.passed %}passed{% elif r.passed is not none %}<span class="tag bad">corrected</span>{% endif %}</td><td class="r">{{ r.tokens }}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">No reports yet. Ask a question on the Overview page.</td></tr>{% endfor %}</table></div>
+{% endblock %}

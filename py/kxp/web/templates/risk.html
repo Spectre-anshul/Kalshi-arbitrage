@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><h3>Kill switch</h3>
+{% if killed %}<p class="neg">Engaged: {{ kill_reason }}</p><p class="muted">Turn it off from the terminal on purpose: <code>python -m kxp.exec.cli kill off</code></p>
+{% else %}<form method="post" action="{{ url_for('kill') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="text" name="reason" placeholder="why?"> <button class="danger">Stop all trading</button></form>{% endif %}</div>
+<div class="card"><h3>Limits</h3><table>{% for k, v in limits.__dict__.items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>
+<p class="muted">Edit ~/.kalshi/risk.json to change them.</p></div>
+<div class="card"><h3>Risk events</h3><table><tr><th>When</th><th>Kind</th><th>Detail</th></tr>
+{% for e in events %}<tr><td class="muted">{{ e.ts.strftime('%m-%d %H:%M:%S') }}</td><td>{{ e.kind }}</td><td><pre>{{ e.detail|tojson }}</pre></td></tr>
+{% else %}<tr><td colspan="3" class="muted">None.</td></tr>{% endfor %}</table></div>
+{% endblock %}

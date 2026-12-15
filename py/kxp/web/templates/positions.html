@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><a href="?mode=paper">Paper</a> · <a href="?mode=live">Live</a>
+<h3>{{ mode|capitalize }} positions</h3>
+<p>At risk {{ pf.cost_at_risk|money }} · realized {{ pf.realized|money }} · spent today {{ pf.spent_today|money }}</p>
+<table><tr><th>Ticker</th><th class="r">Position (+YES / −NO)</th><th class="r">At risk</th><th class="r">Fees</th><th class="r">Realized</th></tr>
+{% for t, p in pf.positions|dictsort %}<tr><td>{{ t }}</td><td class="r">{{ p.signed }}</td><td class="r">{{ p.cost_at_risk|money }}</td>
+<td class="r">{{ p.fees|money }}</td><td class="r {{ 'pos' if p.realized >= 0 else 'neg' }}">{{ p.realized|money }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No fills.</td></tr>{% endfor %}</table></div>
+<div class="card"><h3>Recent orders</h3><table><tr><th>#</th><th>When</th><th>Order</th><th class="r">Filled</th><th>Status</th><th>Reason</th></tr>
+{% for o in orders %}<tr><td>{{ o.order_id }}</td><td class="muted">{{ o.created_at.strftime('%m-%d %H:%M') }}</td>
+<td>{{ o.action }} {{ o.qty }} {{ o.side|upper }} {{ o.ticker }} @ {{ o.limit_price }}</td><td class="r">{{ o.filled_qty }}</td>
+<td>{{ o.status }}</td><td class="muted">{{ o.reason or '' }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

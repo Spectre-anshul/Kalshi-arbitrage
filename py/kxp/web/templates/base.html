@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{% block title %}Kalshi Lab{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body>
+{% if killed %}<div class="kill">KILL SWITCH ENGAGED: {{ kill_reason }}. No orders can be placed.</div>{% endif %}
+<header><b>Kalshi Lab</b>
+{% for ep, label in [('home','Overview'),('opportunities','Opportunities'),('markets','Markets'),('reports','AI reports'),('backtests','Backtests'),('positions','Positions'),('risk_page','Risk')] %}
+<a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint == ep }}">{{ label }}</a>{% endfor %}
+</header>
+<main>{% block body %}{% endblock %}</main>
+</body></html>

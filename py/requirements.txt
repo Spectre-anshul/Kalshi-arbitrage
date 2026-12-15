@@ -15,3 +15,5 @@ openai>=1.40
 pydantic>=2.6
 # Lesson 8
 cryptography>=42
+# Lesson 9
+flask>=3.0

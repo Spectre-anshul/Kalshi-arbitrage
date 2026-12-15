@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<div class="card stats">{% for k in ['markets','candles','documents','models','reports','episodes'] %}
+<div class="stat"><div class="n">{{ '{:,}'.format(stats[k]) }}</div><div class="l">{{ k }}</div></div>{% endfor %}</div>
+<div class="card"><h3>Ask the research copilot</h3>
+<form method="post" action="{{ url_for('ask') }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="text" name="question" placeholder="Is KXFED-26MAR-H0 mispriced? Check its event for arbitrage too.">
+<button>Investigate</button></form>
+<p class="muted">Read-only: the copilot can look things up, never trade. Takes 10 to 60 seconds.</p></div>
+<div class="card"><h3>Top opportunities</h3>{% include "_opps.html" %}</div>
+{% endblock %}

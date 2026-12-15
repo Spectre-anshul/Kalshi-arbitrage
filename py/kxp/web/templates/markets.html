@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><form><input type="text" name="q" value="{{ q }}" placeholder="ticker or title"> <button>Search</button></form></div>
+<div class="card"><table><tr><th>Ticker</th><th>Title</th><th>Status</th><th>Result</th><th>Closes</th><th class="r">Model</th><th class="r">Market</th></tr>
+{% for m in rows %}<tr><td>{{ m.ticker }}</td><td>{{ m.title }}</td><td>{{ m.status }}</td><td>{{ m.result }}</td>
+<td class="muted">{{ m.close_time.strftime('%Y-%m-%d') if m.close_time }}</td><td class="r">{{ m.model_prob|pct }}</td><td class="r">{{ m.market_mid|pct }}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">No markets. Run python -m kxp.collect.</td></tr>{% endfor %}</table></div>
+{% endblock %}

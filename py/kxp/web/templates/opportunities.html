@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><h3>Ranked opportunities</h3>{% include "_opps.html" %}</div>
+<div class="card"><h3>Largest arbitrage episodes (backtests)</h3>
+<table><tr><th>Event</th><th>Kind</th><th>Start</th><th class="r">Lasted</th><th class="r">Max net edge</th><th class="r">Size</th><th>Catchable?</th></tr>
+{% for e in episodes %}<tr><td>{{ e.event_ticker }}</td><td>{{ e.kind }}</td><td>{{ e.start_ts.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+<td class="r">{{ e.duration_ms }} ms</td><td class="r">{{ e.max_net_edge|money }}</td><td class="r">{{ e.qty_at_max }}</td>
+<td>{% if e.duration_ms > (e.latency_ms or 0) %}yes{% else %}<span class="tag bad">too fast</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">No backtests loaded.</td></tr>{% endfor %}</table></div>
+{% endblock %}

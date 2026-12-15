@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block body %}
+{% set r = run.report or {} %}
+<div class="card"><h3>{{ run.question }}</h3>
+<p><span class="tag">{{ run.status }}</span> {{ run.llm_model }} · {{ run.input_tokens + run.output_tokens }} tokens</p>
+{% if run.error %}<pre>{{ run.error }}</pre>{% endif %}
+{% if r %}
+<table>
+<tr><th>Ticker</th><td>{{ r.ticker }}</td><th>Status</th><td>{{ r.analysis_status }}</td></tr>
+<tr><th>Market probability</th><td>{{ r.market_probability|pct }}</td><th>Model probability</th><td>{{ r.model_probability|pct }}</td></tr>
+<tr><th>Executable edge</th><td>{{ r.estimated_edge }}</td><th>Arbitrage net edge</th><td>{{ r.arbitrage_net_edge|money }}</td></tr>
+<tr><th>Recommendation</th><td colspan="3"><b>{{ r.recommendation }}</b></td></tr>
+</table>
+<h4>Contract</h4><p>{{ r.contract_summary }}</p>
+<h4>Explanation</h4><p>{{ r.explanation }}</p>
+<h4>Evidence</h4><ul>{% for e in r.supporting_evidence %}<li>[doc {{ e.doc_id }}] "{{ e.quote }}": {{ e.why_relevant }}</li>{% else %}<li class="muted">none verified</li>{% endfor %}</ul>
+<h4>Risks</h4><ul>{% for x in r.key_risks %}<li>{{ x }}</li>{% endfor %}</ul>
+<h4>Missing information</h4><ul>{% for x in r.missing_information %}<li>{{ x }}</li>{% endfor %}</ul>
+{% endif %}
+{% if run.validation %}<h4>Independent validation</h4>
+{% if run.validation.passed %}<p class="pos">All numbers and citations matched the tools.</p>
+{% else %}<ul>{% for i in run.validation.issues %}<li class="neg">{{ i }}</li>{% endfor %}</ul>{% endif %}{% endif %}
+</div>
+<div class="card"><h3>Trace</h3><table><tr><th>#</th><th>Kind</th><th>Name</th><th class="r">ms</th><th>Args</th><th>Output</th></tr>
+{% for s in steps %}<tr><td>{{ s.step }}</td><td>{{ s.kind }}</td><td>{{ s.name }}</td><td class="r">{{ s.latency_ms }}</td>
+<td><pre>{{ s.args|tojson(indent=1) }}</pre></td><td><pre>{{ s.output|tojson(indent=1) }}</pre></td></tr>{% endfor %}</table></div>
+{% endblock %}
