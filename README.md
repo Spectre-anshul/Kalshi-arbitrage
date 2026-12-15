@@ -1,66 +1,84 @@
-# Lesson 1: Kalshi data foundation in C++
+# Lesson 2: Cross-market arbitrage engine (fees + depth)
+
+Lesson 1 notes are in `LESSON-01.md`.
 
 ## What we're building
-The bottom layer that everything else trusts:
+An engine that answers: **"If I buy this basket of contracts right now, do I make money in every possible outcome, after fees, at a real size?"**
 
 | File | Job |
 |---|---|
-| `include/kx/fixed_point.hpp` | `Price`, `Qty`, `Money` as exact integers. No `double` touches money. |
-| `include/kx/market.hpp` | Normalized `Market` struct. A missing quote is `std::nullopt`, never `0`. |
-| `include/kx/order_book.hpp` | One market's book: bids per side, **derived** asks, walk-the-book cost, deltas. |
-| `include/kx/kalshi_client.hpp` | libcurl REST client with cursor pagination and retry/backoff. |
-| `apps/kx_scan.cpp` | CLI: pulls open markets, ranks by 24h volume, inspects one book. |
-| `tests/` | 15 GoogleTest cases on fixture JSON, run under ASan + UBSan. No network needed. |
+| `include/kx/fees.hpp` | Kalshi's fee formula, exact, always rounded **up**. |
+| `include/kx/event.hpp` | Events (groups of markets) and the `mutually_exclusive` flag. Series fee multipliers. |
+| `include/kx/basket.hpp` | **The engine.** One function, `evaluate()`, handles all 3 arbitrage types. |
+| `apps/kx_arb.cpp` | Scanner: cheap screen on all events, then deep check on the few that pass. |
+| `tests/test_fees.cpp`, `test_basket.cpp`, `test_event.cpp` | 16 new tests (31 total). |
+
+## The big idea: everything is a "basket"
+Buy the same amount `q` of several legs. Work out the **minimum** number of legs that pay $1, whatever happens.
+
+```
+guaranteed payout = min_payout x q
+net edge          = payout - (what you pay walking the asks) - fees
+```
+
+| Arbitrage | Legs | Why it always pays | min_payout |
+|---|---|---|---|
+| **YES basket** | YES on every outcome of an event | exactly one outcome wins | 1 |
+| **NO basket** | NO on all n outcomes | at most one wins, so at least n-1 NOs pay | n-1 |
+| **Implication** | YES on B, NO on A, where A implies B | if A happens, B also happens (YES B pays); if A doesn't happen, NO A pays | 1 |
+
+Example of an implication: A = "Fed rate above 4.50%", B = "above 4.25%". A can't be true without B, so the price of A must be ≤ the price of B. If the market prices them the other way, buy YES B and NO A.
 
 ## What you'll learn
-1. **Kalshi changed its data format since your old engine.** Prices are now dollar strings with up to **4 decimals** (`"0.4550"`), sub-cent ticks exist (down to $0.0001, per market `price_ranges`), and contract counts are fractional (`"35.50"`, fields end in `_fp`). Your old 99-slot cent array can't represent these books anymore.
-2. **Fixed-point money.** `Price` = 1/10,000 dollar, `Qty` = 1/100 contract, so `Price x Qty` = 1/1,000,000 dollar, exact. The parser *refuses* a 5th decimal instead of rounding silently.
-3. **Kalshi books only have bids.** Best YES ask = $1 − best NO bid. Read `OrderBook::best_ask`.
-4. **A surprising consequence** (see test `YesAskPlusNoAskIsNeverBelowOneDollar`): inside one market, YES ask + NO ask = 2 − (YES bid + NO bid) ≥ $1 whenever the book is uncrossed. So "buy YES and NO for under $1" **cannot happen in a single market**. Real arbitrage lives *across* markets: multi-outcome events and implication pairs. That reshapes Lesson 2.
-5. **"No quote" vs "zero"**: the markets endpoint reports a missing bid as `0.0000` and a missing ask as `1.0000`. We convert both to `nullopt`.
-6. **Walk the book**: displayed best price is not what you pay. `cost_to_buy(Side::Yes, 50)` sums across levels and tells you if depth ran out.
+1. **Mutually exclusive ≠ exhaustive.** Kalshi's `mutually_exclusive: true` promises *at most one* outcome wins. It does **not** promise one *will*. If the event has no "Other" outcome and nothing listed happens, a YES basket pays **$0**. That's why:
+   - NO baskets only need exclusivity, so the engine marks them **VALID**.
+   - YES baskets also need exhaustiveness, which the API doesn't tell us, so they come out **NEEDS_REVIEW** until someone reads the rules. (Later, the AI copilot will do this by reading `rules_primary`. A great example of where an LLM actually helps.)
+2. **Fees are quadratic in price:** `0.07 × C × P × (1−P)`. That's 1.75¢ per contract at 50¢ but only 0.63¢ at 10¢, so the same gross edge is worth much more in cheap or expensive contracts than in 50/50 ones. Each series can have a multiplier (fetched from `/series/{ticker}`).
+3. **Rounding eats small trades.** Kalshi rounds fees **up**, and retail accounts round to the whole cent per order. Buying 1 contract at 33¢ costs a 1.5¢ fee, rounded up to 2¢. Test `FeesCanKillASmallEdge` shows a basket with 1¢ of gross edge per unit that loses money after fees.
+4. **Optimal size comes from walking all books together.** The engine adds up "one more unit at each leg's current price". While that's below the payout, it keeps buying. Every time a leg runs out at its current price, that's a candidate size. It prices each candidate exactly with fees and keeps the best.
+5. **Screen cheap, validate expensive.** `/events?with_nested_markets=true` gives top-of-book for hundreds of events in one call. Only the ones that look close get their full order books fetched (1 API call per market).
 
-## Trade-offs we picked (and what we didn't)
+## Trade-offs
 
 | Decision | Picked | Not picked | Why |
 |---|---|---|---|
-| Price storage | `int64` fixed-point, 4 dp | `double`; or `int` cents | `double` can't hold 0.1 exactly; cents can't hold sub-cent ticks. Cost: you must think about scale when multiplying. |
-| Book storage | sorted `std::vector<Level>`, best at `back()` | 10,001-slot array (your old 99-slot idea scaled up); `std::map` | Books are shallow (tens of levels), so a contiguous vector is cache-friendly and inserts near the top shift almost nothing. A 10k array is O(1) update but ~160 KB per side of every book and finding the best bid becomes a scan. `std::map` is a heap allocation per level. We'll benchmark in Lesson 3 when deltas stream in. |
-| HTTP | raw libcurl | cpr, Boost.Beast | libcurl is on every system and you'll see exactly what happens. Beast becomes worth it for the WebSocket in Lesson 3. |
-| JSON | nlohmann/json | simdjson | Easy to read and debug. simdjson is faster, but REST parsing isn't our bottleneck. Revisit for the WebSocket hot path. |
-| Language standard | C++20 | C++17 | `operator<=>` and `std::erase_if` keep the types short. GCC 11+, Clang 14+ and MSVC 2022 all support it. |
-| Network vs logic | two libraries: `kx_core` (pure) and `kx_rest` | one blob | Tests run in under a second with no internet, and the same core will be fed by WebSocket later. |
+| Arbitrage types | one generic basket engine | separate code per type | One tested function instead of three. New types (ladders, cross-event) only need a new `BasketSpec`. |
+| Fee rounding | per fill to $0.0001, then per order to $0.01 | exact replica of Kalshi's accumulator/rebate logic | We overestimate fees by at most ~1¢ per leg. For arbitrage, pessimistic is the safe side. |
+| 128-bit math in fees | `__int128` | `double`; `long double` | Exact and fast on GCC/Clang. MSVC doesn't have it, which is fine for WSL. |
+| Sizing | evaluate every level boundary | binary search; fixed size | Books have few levels, so trying all boundaries is cheap and always finds the best. |
+| Fees assumed | taker | maker (resting orders) | Arb needs every leg filled now. Resting orders risk filling one leg and not the others ("legging risk"). |
+| Scan data | REST snapshots | live WebSocket | Prices move between our calls, so a REST "arb" may already be gone. Lesson 3 fixes this with a live feed. |
 
-## Setup (one time)
+## What the engine still does NOT do (on purpose, for now)
+- **Auto-detect implication pairs.** The engine can *evaluate* them (see test `ImplicationPair`), but finding them needs strike parsing (`floor_strike`, `strike_type`). That's next.
+- **Execution risk.** Between your first and last leg filling, prices can move. We'll model it in the paper-trading lesson.
 
-**Ubuntu / WSL (recommended on Windows):**
-```bash
-sudo apt update
-sudo apt install -y build-essential cmake libcurl4-openssl-dev nlohmann-json3-dev libgtest-dev
+## Setup (nothing new to install)
+Same tools as Lesson 1. No API key yet.
+
+## Get the new code into WSL
+Download `kalshi_lab_lesson02.tar.gz` from the thread, then in your WSL terminal:
 ```
-**macOS:**
-```bash
-xcode-select --install
-brew install cmake nlohmann-json googletest   # curl ships with macOS
+cd ~
+mv kalshi_lab kalshi_lab_lesson01_backup
+cp /mnt/c/Users/*/Downloads/kalshi_lab_lesson02.tar.gz .
+tar xzf kalshi_lab_lesson02.tar.gz
+cd kalshi_lab
 ```
-If nlohmann-json or GoogleTest aren't installed, CMake downloads them automatically.
-
-No Kalshi account is needed for this lesson: every endpoint used is public market data.
-(You'll need an API key in Lesson 3 for the authenticated WebSocket. Create it at kalshi.com > Account > API Keys; it gives you a key ID and an RSA private key `.pem`. Make one on the demo site too: https://demo.kalshi.co)
+(Line 2 keeps your Lesson 1 folder as a backup, so nothing is lost.)
 
 ## Build and run
-```bash
-cd kalshi_lab
+```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DKX_SANITIZE=ON
 cmake --build build -j
-ctest --test-dir build --output-on-failure      # 15 tests, offline
-
-./build/kx_scan                       # live production market data
-./build/kx_scan --demo                # demo environment
-./build/kx_scan SOME-TICKER 50        # walk that book to buy 50 YES
+ctest --test-dir build --output-on-failure
+./build/kx_arb
+./build/kx_arb --pages 20 --near 0.03
 ```
+`--pages 20` scans more events. `--near 0.03` also deep-checks baskets within 3¢ of breaking even, so you can see *why* near-misses fail.
 
-## Try this (5 minutes, it's how the ideas stick)
-1. Run `kx_scan` and count how many "open" markets have no quotes at all. That number is why we need liquidity filters.
-2. Pick a ticker with a wide spread and run `kx_scan TICKER 100`. Compare the worst price with the best ask.
-3. Add a test: `cost_to_buy(Side::No, ...)` on the fixture book, and work out the expected cost by hand first.
+**Expect to find almost nothing that's VALID.** Kalshi is watched by many bots, and real arbitrage is rare and short-lived. The learning is in the near-misses: read their `x` reason lines and see whether depth or fees killed them.
+
+## Try this
+1. In `test_basket.cpp`, change the fee test's prices from 0.49/0.50 to 0.04/0.95 (still 99¢ total). Does it become profitable? Why? (Hint: P × (1−P).)
+2. Run `./build/kx_arb --near 0.05` and pick one NEEDS_REVIEW result. Open the event on kalshi.com and decide yourself: is it exhaustive?

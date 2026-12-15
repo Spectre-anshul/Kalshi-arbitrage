@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "kx/event.hpp"
 #include "kx/market.hpp"
 #include "kx/order_book.hpp"
 
@@ -33,6 +34,11 @@ class KalshiClient {
   Market market(const std::string& ticker);
   OrderBook orderbook(const std::string& ticker, int depth = 0);
   nlohmann::json exchange_status();
+
+  // Lesson 2
+  std::vector<Event> list_events(const Query& filters, int max_pages = 5, int page_size = 200);
+  Event event(const std::string& event_ticker);  // with nested markets
+  SeriesFees series_fees(const std::string& series_ticker);
 
  private:
   std::string base_url_;

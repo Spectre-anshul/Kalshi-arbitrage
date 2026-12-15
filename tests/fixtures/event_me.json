@@ -1,0 +1,10 @@
+{
+  "event": {
+    "event_ticker": "KXFEDDECISION-26DEC", "series_ticker": "KXFEDDECISION",
+    "title": "Fed decision in December", "mutually_exclusive": true, "collateral_return_type": "MECNET",
+    "markets": [
+      {"ticker": "KXFEDDECISION-26DEC-C25", "status": "active", "yes_bid_dollars": "0.3000", "yes_ask_dollars": "0.3200", "no_bid_dollars": "0.6800", "no_ask_dollars": "0.7000"},
+      {"ticker": "KXFEDDECISION-26DEC-H0",  "status": "active", "yes_bid_dollars": "0.6000", "yes_ask_dollars": "0.6200", "no_bid_dollars": "0.3800", "no_ask_dollars": "0.4000"}
+    ]
+  }
+}

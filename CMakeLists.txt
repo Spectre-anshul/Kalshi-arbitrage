@@ -28,7 +28,10 @@ find_package(CURL REQUIRED)
 add_library(kx_core
   src/fixed_point.cpp
   src/market.cpp
-  src/order_book.cpp)
+  src/order_book.cpp
+  src/fees.cpp
+  src/event.cpp
+  src/basket.cpp)
 target_include_directories(kx_core PUBLIC include)
 target_link_libraries(kx_core PUBLIC nlohmann_json::nlohmann_json)
 
@@ -39,6 +42,9 @@ target_link_libraries(kx_rest PUBLIC kx_core CURL::libcurl)
 add_executable(kx_scan apps/kx_scan.cpp)
 target_link_libraries(kx_scan PRIVATE kx_rest)
 
+add_executable(kx_arb apps/kx_arb.cpp)
+target_link_libraries(kx_arb PRIVATE kx_rest)
+
 # --- Tests ---
 enable_testing()
 find_package(GTest QUIET)
@@ -47,7 +53,8 @@ if(NOT GTest_FOUND)
   set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(googletest)
 endif()
-add_executable(kx_tests tests/test_fixed_point.cpp tests/test_market.cpp tests/test_order_book.cpp)
+add_executable(kx_tests tests/test_fixed_point.cpp tests/test_market.cpp tests/test_order_book.cpp
+  tests/test_fees.cpp tests/test_event.cpp tests/test_basket.cpp)
 target_link_libraries(kx_tests PRIVATE kx_core GTest::gtest_main)
 target_compile_definitions(kx_tests PRIVATE KX_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 include(GoogleTest)

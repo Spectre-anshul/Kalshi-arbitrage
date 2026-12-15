@@ -102,6 +102,29 @@ OrderBook KalshiClient::orderbook(const std::string& ticker, int depth) {
   return parse_orderbook(get("/markets/" + ticker + "/orderbook", q));
 }
 
+std::vector<Event> KalshiClient::list_events(const Query& filters, int max_pages, int page_size) {
+  std::vector<Event> all;
+  std::string cursor;
+  for (int page = 0; page < max_pages; ++page) {
+    Query q = filters;
+    q.emplace_back("limit", std::to_string(page_size));
+    q.emplace_back("with_nested_markets", "true");
+    if (!cursor.empty()) q.emplace_back("cursor", cursor);
+    auto batch = parse_events_page(get("/events", q), &cursor);
+    all.insert(all.end(), batch.begin(), batch.end());
+    if (cursor.empty()) break;
+  }
+  return all;
+}
+
+Event KalshiClient::event(const std::string& event_ticker) {
+  return parse_event(get("/events/" + event_ticker, {{"with_nested_markets", "true"}}).at("event"));
+}
+
+SeriesFees KalshiClient::series_fees(const std::string& series_ticker) {
+  return parse_series_fees(get("/series/" + series_ticker));
+}
+
 nlohmann::json KalshiClient::exchange_status() { return get("/exchange/status"); }
 
 }  // namespace kx
