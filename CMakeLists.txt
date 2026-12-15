@@ -60,6 +60,9 @@ target_link_libraries(kx_arb PRIVATE kx_rest)
 add_executable(kx_live_arb apps/kx_live_arb.cpp)
 target_link_libraries(kx_live_arb PRIVATE kx_rest kx_ws)
 
+add_executable(kx_event_arb apps/kx_event_arb.cpp)
+target_link_libraries(kx_event_arb PRIVATE kx_rest)
+
 add_executable(kx_replay apps/kx_replay.cpp)
 target_link_libraries(kx_replay PRIVATE kx_core)
 
