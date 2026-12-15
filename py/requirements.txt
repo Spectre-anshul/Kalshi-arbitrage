@@ -1,0 +1,4 @@
+# Lesson 4
+httpx>=0.27
+psycopg[binary]>=3.2
+pytest>=8

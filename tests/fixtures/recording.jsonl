@@ -1,0 +1,15 @@
+{"type": "meta", "events": [{"event_ticker": "E", "tickers": ["A", "B", "C"], "taker_mult_milli": 1000}]}
+{"type": "connect", "recv_ms": 0}
+{"type": "msg", "recv_ms": 10, "raw": "{\"type\":\"subscribed\",\"id\":1,\"msg\":{\"channel\":\"orderbook_delta\",\"sid\":1}}"}
+{"type": "msg", "recv_ms": 20, "raw": "{\"type\":\"orderbook_snapshot\",\"sid\":1,\"seq\":1,\"msg\":{\"market_ticker\":\"A\",\"no_dollars_fp\":[[\"0.6500\",\"100.00\"]]}}"}
+{"type": "msg", "recv_ms": 21, "raw": "{\"type\":\"orderbook_snapshot\",\"sid\":1,\"seq\":2,\"msg\":{\"market_ticker\":\"B\",\"no_dollars_fp\":[[\"0.6500\",\"100.00\"]]}}"}
+{"type": "msg", "recv_ms": 22, "raw": "{\"type\":\"orderbook_snapshot\",\"sid\":1,\"seq\":3,\"msg\":{\"market_ticker\":\"C\",\"no_dollars_fp\":[[\"0.6500\",\"100.00\"]]}}"}
+{"type": "msg", "recv_ms": 1000, "raw": "{\"type\":\"orderbook_delta\",\"sid\":1,\"seq\":4,\"msg\":{\"market_ticker\":\"C\",\"price_dollars\":\"0.8000\",\"delta_fp\":\"50.00\",\"side\":\"no\"}}"}
+{"type": "msg", "recv_ms": 1600, "raw": "{\"type\":\"orderbook_delta\",\"sid\":1,\"seq\":5,\"msg\":{\"market_ticker\":\"C\",\"price_dollars\":\"0.8000\",\"delta_fp\":\"-50.00\",\"side\":\"no\"}}"}
+{"type": "msg", "recv_ms": 5000, "raw": "{\"type\":\"orderbook_delta\",\"sid\":1,\"seq\":6,\"msg\":{\"market_ticker\":\"B\",\"price_dollars\":\"0.8000\",\"delta_fp\":\"40.00\",\"side\":\"no\"}}"}
+{"type": "msg", "recv_ms": 5100, "raw": "{\"type\":\"orderbook_delta\",\"sid\":1,\"seq\":7,\"msg\":{\"market_ticker\":\"B\",\"price_dollars\":\"0.8000\",\"delta_fp\":\"-40.00\",\"side\":\"no\"}}"}
+{"type": "msg", "recv_ms": 6000, "raw": "{\"type\":\"orderbook_delta\",\"sid\":1,\"seq\":9,\"msg\":{\"market_ticker\":\"A\",\"price_dollars\":\"0.7000\",\"delta_fp\":\"5.00\",\"side\":\"no\"}}"}
+{"type": "connect", "recv_ms": 7000}
+{"type": "msg", "recv_ms": 7010, "raw": "{\"type\":\"orderbook_snapshot\",\"sid\":1,\"seq\":1,\"msg\":{\"market_ticker\":\"A\",\"no_dollars_fp\":[[\"0.6500\",\"100.00\"]]}}"}
+{"type": "msg", "recv_ms": 7011, "raw": "{\"type\":\"orderbook_snapshot\",\"sid\":1,\"seq\":2,\"msg\":{\"market_ticker\":\"B\",\"no_dollars_fp\":[[\"0.6500\",\"100.00\"]]}}"}
+{"type": "msg", "recv_ms": 7012, "raw": "{\"type\":\"orderbook_snapshot\",\"sid\":1,\"seq\":3,\"msg\":{\"market_ticker\":\"C\",\"no_dollars_fp\":[[\"0.6500\",\"100.00\"]]}}"}

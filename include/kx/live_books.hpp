@@ -39,6 +39,10 @@ class LiveBooks {
   void reset();
 
   const OrderBook& book(const std::string& ticker) const { return books_.at(ticker).book; }
+  bool has_snapshot(const std::string& ticker) const {
+    auto it = books_.find(ticker);
+    return it != books_.end() && it->second.have_snapshot;
+  }
   int64_t messages() const { return messages_; }
 
  private:

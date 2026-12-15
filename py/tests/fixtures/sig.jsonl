@@ -1,0 +1,8 @@
+{"event":"E","kind":"yes_basket","net_edge":"-0.110000","qty":"1.00","top_cost":"1.0500","trigger":"C","ts_ms":22,"verdict":"REJECTED"}
+{"event":"E","kind":"no_basket","net_edge":"0.000000","qty":"0.00","top_cost":"0.0000","trigger":"C","ts_ms":22,"verdict":"REJECTED"}
+{"event":"E","kind":"yes_basket","net_edge":"2.840000","qty":"50.00","top_cost":"0.9000","trigger":"C","ts_ms":1000,"verdict":"NEEDS_REVIEW"}
+{"event":"E","kind":"yes_basket","net_edge":"-0.110000","qty":"1.00","top_cost":"1.0500","trigger":"C","ts_ms":1600,"verdict":"REJECTED"}
+{"event":"E","kind":"yes_basket","net_edge":"2.270000","qty":"40.00","top_cost":"0.9000","trigger":"B","ts_ms":5000,"verdict":"NEEDS_REVIEW"}
+{"event":"E","kind":"yes_basket","net_edge":"-0.110000","qty":"1.00","top_cost":"1.0500","trigger":"B","ts_ms":5100,"verdict":"REJECTED"}
+{"event":"E","kind":"yes_basket","net_edge":"-0.110000","qty":"1.00","top_cost":"1.0500","trigger":"C","ts_ms":7012,"verdict":"REJECTED"}
+{"event":"E","kind":"no_basket","net_edge":"0.000000","qty":"0.00","top_cost":"0.0000","trigger":"C","ts_ms":7012,"verdict":"REJECTED"}

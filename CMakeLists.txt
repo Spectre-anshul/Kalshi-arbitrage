@@ -32,7 +32,8 @@ add_library(kx_core
   src/fees.cpp
   src/event.cpp
   src/basket.cpp
-  src/live_books.cpp)
+  src/live_books.cpp
+  src/arb_watcher.cpp)
 target_include_directories(kx_core PUBLIC include)
 target_link_libraries(kx_core PUBLIC nlohmann_json::nlohmann_json)
 
@@ -59,6 +60,9 @@ target_link_libraries(kx_arb PRIVATE kx_rest)
 add_executable(kx_live_arb apps/kx_live_arb.cpp)
 target_link_libraries(kx_live_arb PRIVATE kx_rest kx_ws)
 
+add_executable(kx_replay apps/kx_replay.cpp)
+target_link_libraries(kx_replay PRIVATE kx_core)
+
 # --- Tests ---
 enable_testing()
 find_package(GTest QUIET)
@@ -69,7 +73,7 @@ if(NOT GTest_FOUND)
 endif()
 add_executable(kx_tests tests/test_fixed_point.cpp tests/test_market.cpp tests/test_order_book.cpp
   tests/test_fees.cpp tests/test_event.cpp tests/test_basket.cpp
-  tests/test_live_books.cpp tests/test_auth.cpp)
+  tests/test_live_books.cpp tests/test_auth.cpp tests/test_arb_watcher.cpp)
 target_link_libraries(kx_tests PRIVATE kx_core kx_auth GTest::gtest_main)
 target_compile_definitions(kx_tests PRIVATE KX_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 include(GoogleTest)
