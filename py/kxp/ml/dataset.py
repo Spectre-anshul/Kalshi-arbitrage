@@ -25,8 +25,13 @@ def load_candles(conn: psycopg.Connection, period_min: int) -> pd.DataFrame:
 
 def build(conn: psycopg.Connection, period_min: int = 60, horizons_h=DEFAULT_HORIZONS_H) -> pd.DataFrame:
     markets = conn.execute(
-        """SELECT ticker, series_ticker, event_ticker, open_time, close_time, result FROM markets
-           WHERE result IN ('yes','no') AND open_time IS NOT NULL AND close_time IS NOT NULL""").fetchall()
+        """SELECT m.ticker, m.series_ticker, m.event_ticker, m.open_time, m.close_time, m.result,
+                  coalesce(e.mutually_exclusive, false) AS exclusive,
+                  coalesce(s.taker_mult_milli, 1000) / 1000.0 AS fee_mult
+           FROM markets m
+           LEFT JOIN events e ON e.event_ticker = m.event_ticker
+           LEFT JOIN series s ON s.series_ticker = m.series_ticker
+           WHERE m.result IN ('yes','no') AND m.open_time IS NOT NULL AND m.close_time IS NOT NULL""").fetchall()
     candles = load_candles(conn, period_min)
     by_ticker = {t: g for t, g in candles.groupby("ticker")}
     out = []
@@ -42,6 +47,7 @@ def build(conn: psycopg.Connection, period_min: int = 60, horizons_h=DEFAULT_HOR
             if f is None:
                 continue
             f.update(ticker=m["ticker"], series=m["series_ticker"], event=m["event_ticker"], horizon_h=h,
+                     exclusive=bool(m["exclusive"]), fee_mult=float(m["fee_mult"]),
                      asof=asof, close_time=m["close_time"], y=1 if m["result"] == "yes" else 0)
             out.append(f)
     return pd.DataFrame(out)

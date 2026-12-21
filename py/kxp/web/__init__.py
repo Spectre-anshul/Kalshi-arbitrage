@@ -170,12 +170,20 @@ def _opportunities(c, limit: int):
         """WITH latest_model AS (
                SELECT model_id, (metrics->>'brier_skill_vs_market')::float8 AS skill
                FROM model_runs ORDER BY created_at DESC LIMIT 1),
+           priced AS (
+               -- executable edge AFTER the taker fee, like the arb rows' net_edge:
+               -- fee per contract = ceil(mult x 0.07 x P x (1-P)) to the cent, P = the price you pay
+               SELECT p.*, coalesce(s.taker_mult_milli, 1000) / 1000.0 AS mult
+               FROM predictions p LEFT JOIN series s ON s.series_ticker = split_part(p.ticker, '-', 1)),
            stat AS (
                SELECT DISTINCT ON (p.ticker) 'statistical' AS type, p.ticker AS name, p.asof AS ts,
                       p.model_prob, p.market_mid,
-                      greatest(p.model_prob - p.yes_ask, (1 - p.model_prob) - (1 - p.yes_bid)) AS edge,
+                      greatest(p.model_prob - p.yes_ask
+                                 - ceil(p.mult * 0.07 * p.yes_ask * (1 - p.yes_ask) * 100) / 100,
+                               (1 - p.model_prob) - (1 - p.yes_bid)
+                                 - ceil(p.mult * 0.07 * (1 - p.yes_bid) * p.yes_bid * 100) / 100) AS edge,
                       lm.skill > 0 AS trustworthy
-               FROM predictions p JOIN latest_model lm USING (model_id)
+               FROM priced p JOIN latest_model lm USING (model_id)
                ORDER BY p.ticker, p.asof DESC),
            arb AS (
                SELECT DISTINCT ON (event_ticker, kind) 'arbitrage' AS type, event_ticker || ' ' || kind AS name,

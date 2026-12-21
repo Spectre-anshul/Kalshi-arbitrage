@@ -74,7 +74,9 @@ def test_opportunities_keep_the_two_kinds_apart(seeded):
     types = {r["type"] for r in rows}
     assert types == {"arbitrage", "statistical"}
     stat = next(r for r in rows if r["type"] == "statistical")
-    assert D(stat["edge"]) == D("0.09")     # 0.70 - 0.61 ask (fees are shown in the CLI/agent, not here)
+    # After the fee, like the arbitrage rows' net_edge, so the two rank on the same footing:
+    # 0.70 - 0.61 ask - ceil(0.07 x 0.61 x 0.39 = 0.0167) = 0.09 - 0.02 = 0.07
+    assert D(stat["edge"]) == D("0.07")
 
 
 def test_posts_need_csrf_and_kill_only_engages(seeded):

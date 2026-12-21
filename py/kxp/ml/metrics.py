@@ -43,22 +43,24 @@ def ece(p, y, bins: int = 10) -> float:
     return float(sum(r["n"] * abs(r["predicted"] - r["actual"]) for r in t) / n) if n else 0.0
 
 
-def taker_fee(price: float) -> float:
-    """Per-contract taker fee, rounded up to the cent (pessimistic, like the C++ side)."""
-    return float(np.ceil(FEE_RATE * price * (1 - price) * 100 - 1e-9) / 100)
+def taker_fee(price: float, mult: float = 1.0) -> float:
+    """Per-contract taker fee, rounded up to the cent (pessimistic, like the C++ side).
+    mult = the series' fee multiplier from Kalshi (series.fee_multiplier; 1 for most series)."""
+    return float(np.ceil(mult * FEE_RATE * price * (1 - price) * 100 - 1e-9) / 100)
 
 
-def trade_backtest(p, y, bid, ask, threshold: float = 0.03) -> dict:
+def trade_backtest(p, y, bid, ask, threshold: float = 0.03, mult=None) -> dict:
     """Buy 1 contract when the model's edge beats the price by `threshold` AFTER fees.
     YES at the ask if p - ask - fee > thr;  NO at (1 - bid) if (1-p) - (1-bid) - fee > thr."""
     p, y, bid, ask = map(lambda a: np.asarray(a, float), (p, y, bid, ask))
+    mult = np.ones(len(p)) if mult is None else np.asarray(mult, float)  # per-row series fee multiplier
     pnl, n_trades = 0.0, 0
     pnls = []
-    for pi, yi, b, a in zip(p, y, bid, ask):
-        if pi - a - taker_fee(a) > threshold:
-            r = (1.0 if yi == 1 else 0.0) - a - taker_fee(a)
-        elif (1 - pi) - (1 - b) - taker_fee(1 - b) > threshold:
-            r = (1.0 if yi == 0 else 0.0) - (1 - b) - taker_fee(1 - b)
+    for pi, yi, b, a, m in zip(p, y, bid, ask, mult):
+        if pi - a - taker_fee(a, m) > threshold:
+            r = (1.0 if yi == 1 else 0.0) - a - taker_fee(a, m)
+        elif (1 - pi) - (1 - b) - taker_fee(1 - b, m) > threshold:
+            r = (1.0 if yi == 0 else 0.0) - (1 - b) - taker_fee(1 - b, m)
         else:
             continue
         n_trades += 1
@@ -70,7 +72,7 @@ def trade_backtest(p, y, bid, ask, threshold: float = 0.03) -> dict:
             "pnl_per_trade_se": round(se, 4) if se is not None else None}
 
 
-def report(p, y, market_p, bid=None, ask=None) -> dict:
+def report(p, y, market_p, bid=None, ask=None, fee_mult=None) -> dict:
     out = {
         "n": int(len(y)),
         "model": {"brier": brier(p, y), "log_loss": log_loss(p, y), "ece": ece(p, y)},
@@ -78,5 +80,5 @@ def report(p, y, market_p, bid=None, ask=None) -> dict:
     }
     out["brier_skill_vs_market"] = 1 - out["model"]["brier"] / out["market"]["brier"] if out["market"]["brier"] else 0.0
     if bid is not None and ask is not None:
-        out["trading"] = trade_backtest(p, y, bid, ask)
+        out["trading"] = trade_backtest(p, y, bid, ask, mult=fee_mult)
     return out

@@ -28,41 +28,9 @@ from xgboost import XGBClassifier
 from .. import db
 from . import dataset, metrics
 from .features import FEATURES
+from .model import Calibrated, Platt, normalize_exclusive  # noqa: F401  (Platt: old pickles)
 
 MODEL_DIR = pathlib.Path(__file__).resolve().parents[2] / "models"
-
-
-class Platt:
-    """Sigmoid calibration: p = sigmoid(a * logit(raw) + b). Only 2 numbers to learn,
-    so it is safe on a few hundred validation rows (isotonic needs thousands)."""
-
-    def fit(self, raw, y):
-        self.lr = LogisticRegression(max_iter=1000).fit(_logit(raw).reshape(-1, 1), y)
-        return self
-
-    def predict(self, raw):
-        return self.lr.predict_proba(_logit(np.asarray(raw)).reshape(-1, 1))[:, 1]
-
-
-def _logit(p):
-    p = np.clip(np.asarray(p, float), 1e-4, 1 - 1e-4)
-    return np.log(p / (1 - p))
-
-
-class Calibrated:
-    """A fitted model + a calibrator that maps its raw scores to honest probabilities."""
-
-    def __init__(self, algo: str, model, calibrator, features: list[str]):
-        self.algo, self.model, self.calibrator, self.features = algo, model, calibrator, features
-
-    def raw(self, X: pd.DataFrame) -> np.ndarray:
-        return self.model.predict_proba(X[self.features].to_numpy(float))[:, 1]
-
-    def predict(self, X: pd.DataFrame) -> np.ndarray:
-        p = self.raw(X)
-        if self.calibrator is not None:
-            p = self.calibrator.predict(p)
-        return np.clip(p, 0.001, 0.999)
 
 
 def make_model(algo: str, seed: int = 0):
@@ -78,6 +46,14 @@ def make_model(algo: str, seed: int = 0):
 
 
 MIN_MARKETS_TO_CALIBRATE = 500
+
+
+def predict_rows(cm: Calibrated, df: pd.DataFrame) -> np.ndarray:
+    """Model probabilities for dataset rows, made consistent across exclusive outcomes:
+    brackets of one event at one moment (same event + horizon) are scaled to sum to 1,
+    exactly like predict.py does live."""
+    p = cm.predict(df)
+    return normalize_exclusive(p, list(zip(df["event"], df["horizon_h"])), df["exclusive"].to_numpy(bool))
 
 
 def fit(df: pd.DataFrame, algo: str, calibration: str = "auto"):
@@ -97,8 +73,8 @@ def fit(df: pd.DataFrame, algo: str, calibration: str = "auto"):
         iso = IsotonicRegression(out_of_bounds="clip", y_min=0.001, y_max=0.999)
         iso.fit(cm.raw(valid), valid["y"].to_numpy())
         cm.calibrator = iso
-    p = cm.predict(test)
-    rep = metrics.report(p, test["y"], test["mid"], test["_bid"], test["_ask"])
+    p = predict_rows(cm, test)
+    rep = metrics.report(p, test["y"], test["mid"], test["_bid"], test["_ask"], test["fee_mult"])
     rep["sizes"] = {"train": len(train), "valid": len(valid), "test": len(test)}
     rep["calibration"] = calibration
     rep["calibration_table"] = metrics.calibration_table(p, test["y"])

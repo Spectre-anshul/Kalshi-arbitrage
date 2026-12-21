@@ -30,6 +30,9 @@ def fake_kalshi(calls: list):
             if req.url.params.get("cursor") == "c2":
                 return httpx.Response(200, json={"markets": [], "cursor": ""})
             return httpx.Response(200, json={"markets": [market], "cursor": "c2"})
+        if p == "/events/KXT":
+            return httpx.Response(200, json={"event": {"event_ticker": "KXT", "series_ticker": "KXT", "title": "T",
+                                                       "mutually_exclusive": True}, "markets": []})
         if p == "/historical/markets":
             return httpx.Response(200, json={"markets": [old], "cursor": ""})
         if p == "/series/KXT/markets/KXT-1/candlesticks":
@@ -60,6 +63,8 @@ def test_collect_series_end_to_end(conn):
     assert calls.count("/v2/series/KXT") == 2  # retried after the 429
     assert "/v2/historical/markets/KXT-0/candlesticks" in calls
 
+    ev = conn.execute("SELECT mutually_exclusive FROM events WHERE event_ticker='KXT'").fetchone()
+    assert ev["mutually_exclusive"] is True  # the model needs this to make brackets sum to 1
     s = conn.execute("SELECT taker_mult_milli FROM series").fetchone()
     assert s["taker_mult_milli"] == 500
     rows = conn.execute("SELECT ticker, result FROM markets ORDER BY ticker").fetchall()

@@ -1,6 +1,7 @@
 """Kalshi public REST client (Python twin of the C++ KalshiClient).
 
-Only public market data: no key needed. Retries 429 and 5xx with backoff.
+Only public market data: no key needed. Retries with backoff on 429, 5xx, stray 3xx
+replies and dropped connections/timeouts (all seen from Kalshi's API in practice).
 """
 from __future__ import annotations
 
@@ -24,8 +25,15 @@ class KalshiREST:
         params = {k: v for k, v in params.items() if v is not None}
         delay = 0.5
         for attempt in range(self.max_retries + 1):
-            r = self.http.get(self.base + path, params=params)
-            if r.status_code == 429 or r.status_code >= 500:
+            try:
+                r = self.http.get(self.base + path, params=params)
+            except httpx.TransportError:  # connection reset, DNS blip, timeout
+                if attempt == self.max_retries:
+                    raise
+                self.sleep(delay)
+                delay *= 2
+                continue
+            if r.status_code == 429 or r.status_code >= 500 or 300 <= r.status_code < 400:
                 if attempt == self.max_retries:
                     r.raise_for_status()
                 self.sleep(delay)

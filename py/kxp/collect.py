@@ -46,6 +46,34 @@ def upsert_series(conn: psycopg.Connection, s: dict) -> None:
     )
 
 
+def upsert_event(conn: psycopg.Connection, e: dict) -> None:
+    """Events say whether their markets are mutually exclusive (exactly one bracket wins).
+    The model uses that to make bracket probabilities add up to 1."""
+    conn.execute(
+        """INSERT INTO events (event_ticker, series_ticker, title, mutually_exclusive)
+           VALUES (%s, %s, %s, %s)
+           ON CONFLICT (event_ticker) DO UPDATE
+             SET title = EXCLUDED.title, mutually_exclusive = EXCLUDED.mutually_exclusive, updated_at = now()""",
+        (e["event_ticker"], e.get("series_ticker"), e.get("title"), e.get("mutually_exclusive")),
+    )
+
+
+def collect_events(conn: psycopg.Connection, api: KalshiREST, event_tickers: Iterable[str], log=print) -> int:
+    """Fetch each event once. Skips events already stored and events the API won't return."""
+    have = {r["event_ticker"] for r in conn.execute("SELECT event_ticker FROM events WHERE mutually_exclusive IS NOT NULL")}
+    n = 0
+    for t in sorted(set(event_tickers) - have - {None}):
+        try:
+            ev = api.event(t)["event"]
+        except Exception as e:  # noqa: BLE001  (old events can 404; they just stay "unknown")
+            log(f"  (event {t} unavailable: {e})")
+            continue
+        upsert_event(conn, ev)
+        n += 1
+    conn.commit()
+    return n
+
+
 def upsert_market(conn: psycopg.Connection, m: dict, series_ticker: str | None = None) -> None:
     conn.execute(
         """INSERT INTO markets (ticker, event_ticker, series_ticker, title, status, result,
@@ -100,6 +128,7 @@ def collect_series(conn: psycopg.Connection, api: KalshiREST, series_ticker: str
     settled = [m for m in seen.values() if m.get("result") in ("yes", "no")]
     settled.sort(key=lambda m: m.get("close_time") or "", reverse=True)  # newest first
     settled = settled[:max_markets]
+    collect_events(conn, api, [m.get("event_ticker") for m in settled], log)
 
     n_candles = 0
     for i, m in enumerate(settled, 1):
