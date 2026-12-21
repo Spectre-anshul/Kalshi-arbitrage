@@ -10,6 +10,7 @@ price on the same rows? If not, it has no edge, however good it looks alone.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 
 FEE_RATE = 0.07  # Kalshi taker fee coefficient (see C++ fees.hpp)
 
@@ -23,6 +24,29 @@ def log_loss(p, y, eps=1e-6) -> float:
     p = np.clip(np.asarray(p, float), eps, 1 - eps)
     y = np.asarray(y, float)
     return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
+
+
+def rps(p, y, groups, order) -> float:
+    """Ranked probability score, averaged over groups (lower is better, 0 = perfect).
+
+    For ordered outcomes like temperature brackets. Brier scores each bracket alone, so
+    being one bracket off costs as much as being five off. RPS compares CUMULATIVE
+    probabilities ("P(high <= 49F)", "P(high <= 51F)", ...) with what happened, so a
+    near miss costs less than a far one:
+        RPS = 1/(K-1) * sum_{k=1..K-1} (P_1 + ... + P_k  -  O_1 - ... - O_k)^2
+    Each group's probabilities are rescaled to sum to 1 first (market mids sum to ~1.02).
+    """
+    df = pd.DataFrame({"p": np.asarray(p, float), "y": np.asarray(y, float), "g": list(groups),
+                       "o": np.asarray(order, float)})
+    scores = []
+    for _, d in df.groupby("g"):
+        d = d.sort_values("o")
+        if len(d) < 2 or d["p"].sum() <= 0:
+            continue
+        cp = np.cumsum(d["p"].to_numpy() / d["p"].sum())[:-1]
+        co = np.cumsum(d["y"].to_numpy())[:-1]
+        scores.append(float(np.mean((cp - co) ** 2)))
+    return float(np.mean(scores)) if scores else float("nan")
 
 
 def calibration_table(p, y, bins: int = 10) -> list[dict]:

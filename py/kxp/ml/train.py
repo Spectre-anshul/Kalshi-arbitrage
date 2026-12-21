@@ -76,6 +76,15 @@ def fit(df: pd.DataFrame, algo: str, calibration: str = "auto"):
     p = predict_rows(cm, test)
     rep = metrics.report(p, test["y"], test["mid"], test["_bid"], test["_ask"], test["fee_mult"])
     rep["sizes"] = {"train": len(train), "valid": len(valid), "test": len(test)}
+    lad = dataset.ladder_rows(test).to_numpy()
+    if lad.any():  # bracket events only: score the whole distribution, not each bracket alone
+        t = test[lad]
+        groups = list(zip(t["event"], t["horizon_h"]))
+        order = t["floor_strike"].fillna(-np.inf)
+        m_rps = metrics.rps(p[lad], t["y"], groups, order)
+        k_rps = metrics.rps(t["mid"], t["y"], groups, order)
+        rep["rps"] = {"groups": len(set(groups)), "model": m_rps, "market": k_rps,
+                      "skill_vs_market": 1 - m_rps / k_rps if k_rps else 0.0}
     rep["calibration"] = calibration
     rep["calibration_table"] = metrics.calibration_table(p, test["y"])
     return cm, rep, train
@@ -115,6 +124,10 @@ def main() -> None:
             print(f"\n{algo:8s} test n={rep['n']}  brier {m['brier']:.4f} (market {k['brier']:.4f})  "
                   f"logloss {m['log_loss']:.4f} (market {k['log_loss']:.4f})  ECE {m['ece']:.3f}")
             print(f"         calibration: {rep['calibration']}")
+            if "rps" in rep:
+                r = rep["rps"]
+                print(f"         RPS {r['model']:.4f} (market {r['market']:.4f}) over {r['groups']} bracket ladders  "
+                      f"skill vs market {r['skill_vs_market']:+.2%}")
             print(f"         skill vs market {rep['brier_skill_vs_market']:+.2%}   trading: {json.dumps(rep['trading'])}")
             if best is None or m["brier"] < best[1]["model"]["brier"]:
                 best = (cm, rep, train)

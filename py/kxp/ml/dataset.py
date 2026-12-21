@@ -27,7 +27,9 @@ def build(conn: psycopg.Connection, period_min: int = 60, horizons_h=DEFAULT_HOR
     markets = conn.execute(
         """SELECT m.ticker, m.series_ticker, m.event_ticker, m.open_time, m.close_time, m.result,
                   coalesce(e.mutually_exclusive, false) AS exclusive,
-                  coalesce(s.taker_mult_milli, 1000) / 1000.0 AS fee_mult
+                  coalesce(s.taker_mult_milli, 1000) / 1000.0 AS fee_mult,
+                  m.raw->>'strike_type' AS strike_type,
+                  (m.raw->>'floor_strike')::float8 AS floor_strike, (m.raw->>'cap_strike')::float8 AS cap_strike
            FROM markets m
            LEFT JOIN events e ON e.event_ticker = m.event_ticker
            LEFT JOIN series s ON s.series_ticker = m.series_ticker
@@ -48,6 +50,7 @@ def build(conn: psycopg.Connection, period_min: int = 60, horizons_h=DEFAULT_HOR
                 continue
             f.update(ticker=m["ticker"], series=m["series_ticker"], event=m["event_ticker"], horizon_h=h,
                      exclusive=bool(m["exclusive"]), fee_mult=float(m["fee_mult"]),
+                     strike_type=m["strike_type"], floor_strike=m["floor_strike"], cap_strike=m["cap_strike"],
                      asof=asof, close_time=m["close_time"], y=1 if m["result"] == "yes" else 0)
             out.append(f)
     return pd.DataFrame(out)
@@ -65,3 +68,24 @@ def time_split(df: pd.DataFrame, test_frac: float = 0.25, valid_frac: float = 0.
     valid = df[df["event"].isin(valid_events)]
     train = df[~df["event"].isin(test_events | valid_events)]
     return train, valid, test
+
+
+def ladder_rows(df: pd.DataFrame) -> pd.Series:
+    """True for rows that belong to a COMPLETE, ordered bracket ladder: the brackets of one
+    exclusive event at one horizon, running 'less' -> 'between'... -> 'greater' with no
+    missing bracket in between. Only such groups form a full probability distribution,
+    which the ranked probability score (metrics.rps) needs. Uses strikes only, never outcomes."""
+    need = {"exclusive", "strike_type", "floor_strike", "cap_strike", "event", "horizon_h"}
+    if df.empty or not need <= set(df.columns):
+        return pd.Series(False, index=df.index)
+    ok = pd.Series(False, index=df.index)
+    for _, g in df[df["exclusive"]].groupby(["event", "horizon_h"]):
+        g = g.sort_values("floor_strike", na_position="first")
+        types = list(g["strike_type"])
+        if len(g) < 2 or types[0] != "less" or types[-1] != "greater" or any(t != "between" for t in types[1:-1]):
+            continue
+        caps, floors = list(g["cap_strike"])[:-1], list(g["floor_strike"])[1:]
+        # neighbours touch: next floor = previous cap (e.g. <47 | 47-48) or +1 (48 | 49-50, whole degrees)
+        if all(c is not None and f is not None and 0 <= f - c <= 1 for c, f in zip(caps, floors)):
+            ok[g.index] = True
+    return ok

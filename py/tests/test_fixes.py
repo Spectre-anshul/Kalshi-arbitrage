@@ -129,3 +129,40 @@ def test_failed_migration_releases_its_locks(conn, monkeypatch):
     c = fresh_db()  # used to block forever on DROP SCHEMA
     c.close()
     assert (dt.datetime.now() - t0).total_seconds() < 10
+
+
+# --- ranked probability score -----------------------------------------------------------
+def test_rps_hand_example():
+    # brackets low/mid/high, forecast 20/50/30, mid happened:
+    # cumulative forecast 0.2, 0.7 vs cumulative outcome 0, 1 -> (0.04 + 0.09) / 2 = 0.065
+    assert abs(metrics.rps([0.2, 0.5, 0.3], [0, 1, 0], ["E"] * 3, [1, 2, 3]) - 0.065) < 1e-12
+    assert metrics.rps([0, 1, 0], [0, 1, 0], ["E"] * 3, [1, 2, 3]) == 0  # perfect
+
+
+def test_rps_punishes_far_misses_more_than_brier_does():
+    p = [1.0, 0.0, 0.0]  # all-in on the lowest bracket
+    near = metrics.rps(p, [0, 1, 0], ["E"] * 3, [1, 2, 3])
+    far = metrics.rps(p, [0, 0, 1], ["E"] * 3, [1, 2, 3])
+    assert near == 0.5 and far == 1.0
+    assert metrics.brier(p, [0, 1, 0]) == metrics.brier(p, [0, 0, 1])  # Brier can't tell them apart
+
+
+def test_rps_uses_order_not_row_order_and_rescales():
+    a = metrics.rps([0.2, 0.5, 0.3], [0, 1, 0], ["E"] * 3, [1, 2, 3])
+    b = metrics.rps([0.3, 0.2, 0.5], [0, 0, 1], ["E"] * 3, [3, 1, 2])  # same thing, shuffled
+    c = metrics.rps([0.4, 1.0, 0.6], [0, 1, 0], ["E"] * 3, [1, 2, 3])  # same thing, sums to 2
+    assert abs(a - b) < 1e-12 and abs(a - c) < 1e-12
+
+
+def test_ladder_rows_need_a_complete_ordered_ladder():
+    from kxp.ml import dataset
+
+    def ladder(event, rows, exclusive=True):
+        return [{"event": event, "horizon_h": 6, "exclusive": exclusive, "strike_type": t,
+                 "floor_strike": f, "cap_strike": c} for t, f, c in rows]
+    full = [("less", None, 47), ("between", 47, 48), ("between", 49, 50), ("greater", 50, None)]
+    gap = [("less", None, 47), ("between", 47, 48), ("greater", 52, None)]   # 49-51 missing
+    no_top = [("less", None, 47), ("between", 47, 48), ("between", 49, 50)]
+    df = pd.DataFrame(ladder("A", full) + ladder("B", gap) + ladder("C", no_top) + ladder("D", full, False))
+    ok = dataset.ladder_rows(df)
+    assert list(df[ok]["event"].unique()) == ["A"]

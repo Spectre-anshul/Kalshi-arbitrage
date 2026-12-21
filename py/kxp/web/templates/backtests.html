@@ -5,13 +5,14 @@
 <td class="r">{{ a.catchable }}</td><td class="r">{{ a.catchable_edge|money }}</td><td class="r">{{ '%.0f'|format(a.median_ms) if a.median_ms is not none }} ms</td></tr>
 {% else %}<tr><td colspan="7" class="muted">None. See Lesson 4.</td></tr>{% endfor %}</table></div>
 <div class="card"><h3>Models (test set, judged against the market)</h3>
-<table><tr><th>Model</th><th>Calibration</th><th class="r">Brier</th><th class="r">Market Brier</th><th class="r">Skill</th><th class="r">ECE</th><th class="r">Trades</th><th class="r">P&amp;L / trade (± SE)</th></tr>
+<table><tr><th>Model</th><th>Calibration</th><th class="r">Brier</th><th class="r">Market Brier</th><th class="r">Skill</th><th class="r">RPS skill</th><th class="r">ECE</th><th class="r">Trades</th><th class="r">P&amp;L / trade (± SE)</th></tr>
 {% for m in models %}{% set x = m.metrics %}<tr><td>{{ m.model_id }}</td><td>{{ m.calibration }}</td>
 <td class="r">{{ '%.4f'|format(x.model.brier) }}</td><td class="r">{{ '%.4f'|format(x.market.brier) }}</td>
 <td class="r {{ 'pos' if x.brier_skill_vs_market > 0 else 'neg' }}">{{ x.brier_skill_vs_market|pct }}</td>
+<td class="r {{ ('pos' if x.rps.skill_vs_market > 0 else 'neg') if x.rps }}" title="ranked probability score vs the market, over whole bracket ladders">{{ x.rps.skill_vs_market|pct if x.rps else '–' }}</td>
 <td class="r">{{ '%.3f'|format(x.model.ece) }}</td><td class="r">{{ x.trading.trades }}</td>
 <td class="r">{{ x.trading.pnl_per_trade }} ± {{ x.trading.pnl_per_trade_se }}</td></tr>
-{% else %}<tr><td colspan="8" class="muted">None. See Lesson 5.</td></tr>{% endfor %}</table>
+{% else %}<tr><td colspan="9" class="muted">None. See Lesson 5.</td></tr>{% endfor %}</table>
 {% if models %}<h4>Calibration of the latest model</h4>
 <table><tr><th>Predicted bin</th><th class="r">n</th><th class="r">Predicted</th><th class="r">Actual</th></tr>
 {% for b in models[0].metrics.calibration_table %}<tr><td>{{ b.bin }}</td><td class="r">{{ b.n }}</td><td class="r">{{ b.predicted|pct }}</td><td class="r">{{ b.actual|pct }}</td></tr>{% endfor %}</table>{% endif %}
